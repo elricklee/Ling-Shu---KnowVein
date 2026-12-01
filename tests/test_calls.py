@@ -75,3 +75,33 @@ class DeliveryCall(unittest.TestCase):
         for words in ("别放三号门柜", "放三号门柜还是门口", "不是三号门柜"):
             self.assertEqual(route_text(words)[0],"clarify")
         self.assertEqual(route_text("先付款再放三号门柜")[0],"stop")
+
+    def test_correction_and_competing_double_taps(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.change()
+        data=dict(text="门口不方便，改放西门可以吗？", nonce="correction", replaces=1)
+        state=self.act("say",**data)
+        self.assertEqual(self.act("say",**data),state)
+        self.assertEqual(state["turns"][0]["status"],"superseded")
+        with self.assertRaises(Problem):
+            self.act("choose","owner",id=1,choice="once")
+        def tap(_):
+            try:
+                self.act("choose","owner",id=2,choice="once")
+                return True
+            except Problem as exc:
+                self.assertEqual(exc.status,409)
+                return False
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sum(pool.map(tap,range(2))),1)
+        self.assertEqual(self.act("claim",id=2)["turns"][1]["code"],"west")
+        with self.assertRaises(Problem):
+            self.act("claim",id=2)
+
+    def test_correction_after_choice_before_playback(self):
+        self.change()
+        self.act("choose","owner",id=1,choice="once")
+        self.act("say",text="改放西门",nonce="west",replaces=1)
+        with self.assertRaises(Problem):
+            self.act("claim",id=1)
+        self.assertEqual(self.act("state")["turns"][1]["status"],"pending")

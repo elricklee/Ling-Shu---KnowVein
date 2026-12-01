@@ -19,6 +19,7 @@ REPLIES = {
     "locker": "可以，请放三号门柜内。",
     "keep": "请仍放柜内，柜满请稍后联系。",
     "once": "仅这一次，可以放在三号门门口。",
+    "west": "仅这一次，可以放在西门。",
     "timeout": "机主暂未确认，请稍后联系。",
     "clarify": "请再说明一下您想放在哪里。",
     "stop": "这件事请联系机主本人确认。",
@@ -26,6 +27,8 @@ REPLIES = {
 AUTO = {"放三号门柜可以吗", "放三号门柜行吗", "可以放三号门柜吗"}
 CHANGE = {"柜满了改放门口行吗", "柜满了改放门口可以吗", "三号门柜满了改放三号门门口行吗",
           "三号门柜满了改放门口行吗", "柜满了改放门口"}
+WEST = {"算了改放西门行吗", "算了我去西门", "门口不方便改放西门可以吗",
+        "改放西门可以吗", "改放西门", "从门口改到西门", "柜满了改放西门行吗"}
 
 
 class Problem(Exception):
@@ -37,11 +40,15 @@ def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def normalize(text):
+    return re.sub(r"[，。！？、,.!?\s]", "", text).replace("3号门", "三号门")
+
+
 def route_text(text):
-    normalized = re.sub(r"[，。！？、,.!?\s]", "", text).replace("3号门", "三号门")
+    normalized = normalize(text)
     if normalized in AUTO:
         return "locker", "机主预设：仅允许投三号门柜"
-    if normalized in CHANGE:
+    if normalized in CHANGE or normalized in WEST:
         return None, "地点变更，等待本人选择"
     if any(word in normalized for word in ("付款", "验证码", "收费", "转账")):
         return "stop", "超出配送授权"
@@ -94,23 +101,33 @@ class Store:
                     raise Problem(400,"无效的发言编号")
                 if any(t["nonce"] == nonce for t in turns):
                     pass
-                elif last and last["status"] in ("ready","playing","pending"):
-                    raise Problem(409, "请先处理当前一轮")
                 elif len(turns) >= 50:
                     raise Problem(409, "本次通话已满，请结束并重新创建")
                 else:
+                    replaces = data.get("replaces")
+                    if replaces is not None:
+                        if (not last or last["id"] != replaces or
+                                last["status"] not in ("pending","ready")):
+                            raise Problem(409, "请求已变化，请核对最新一轮后再发送")
+                        last.update(status="superseded", replaced_by=len(turns)+1)
+                    elif last and last["status"] in ("ready","playing","pending"):
+                        raise Problem(409, "请先处理当前一轮")
                     code, basis = route_text(text.strip())
                     turns.append(dict(id=len(turns)+1, nonce=nonce, text=text.strip(), code=code,
                                       basis=basis, status="ready" if code else "pending",
+                                      place="西门" if normalize(text) in WEST else "三号门门口" if not code else None,
+                                      replaces=replaces,
                                       deadline=now+30, at=now))
             elif action in ("choose","claim","played","failed"):
                 if not last or data.get("id") != last["id"]:
-                    raise Problem(409, "轮次不匹配")
+                    raise Problem(409, "这张旧卡已失效，请核对最新请求")
                 if action == "choose" and role == "owner" and last["status"] == "pending":
                     code = data.get("choice")
                     if code not in ("keep","once"):
                         raise Problem(400,"无效选择")
-                    last.update(code=code, basis="本人选择：" + ("仅此次同意" if code=="once" else "仍放柜内"),
+                    if code == "once" and last.get("place") == "西门":
+                        code = "west"
+                    last.update(code=code, basis="本人选择：" + ("仍放柜内" if code=="keep" else "仅此次同意"),
                                 status="ready")
                 elif role=="caller" and action=="claim" and last["status"]=="ready":
                     last["status"]="playing"
