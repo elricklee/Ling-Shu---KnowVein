@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聆声 · 校园配送通话</title><link rel="stylesheet" href="/style.css">
+<header><span aria-hidden="true">◖)))</span> 聆声</header>
+<main>
+<section id="home"><h1>校园配送通话</h1><p>接通前，先决定助手可以替你答应什么。</p>
+<label class="consent"><input type="checkbox" id="grant"> 本次通话允许快递员投递到三号门柜。改放门口时先问我。</label>
+<button id="create" disabled>按此授权创建通话</button></section>
+<section id="room" hidden><div class="top"><h1 id="heading"></h1><button id="end" class="plain">结束通话</button></div>
+<div id="invite" hidden><p>将来电端链接发给扮演快递员的同学，自己留在此页。</p><a id="callerLink" target="_blank" rel="noopener">打开来电端</a> <button id="copy" class="plain">复制来电端链接</button></div>
+<p class="rule">机主预设　仅限三号门柜</p>
+<div id="caller" hidden><label for="words">来电原话</label><textarea id="words" maxlength="300" placeholder="输入快递员说的话"></textarea>
+<div class="actions"><button class="sample" data-text="放三号门柜可以吗？">试用投柜原话</button><button class="sample" data-text="柜满了，改放门口行吗？">试用改放原话</button></div>
+<div class="actions"><button id="say">发送原话</button><button id="mic" class="plain" hidden>录音并云端转写</button></div>
+<small id="speechHint"></small></div>
+<div id="card" hidden><h2>快递员想改放门口</h2><blockquote id="quote"></blockquote>
+<div class="places"><div>原授权<strong>三号门柜内</strong></div><div>本次请求<strong>三号门门口</strong></div></div>
+<p>仅处理本轮。30 秒内未选择，助手会告知对方尚未确认。</p>
+<div class="actions"><button id="keep">仍放柜内</button><button id="once" class="plain">仅此次同意</button></div></div>
+<p id="wait" role="status"></p><button id="listen" hidden>播放助手答复</button>
+<h2 id="historyTitle">通话记录</h2><div id="history"></div></section>
+<p id="error" role="alert"></p><script src="/app.js" defer></script></main></html>
